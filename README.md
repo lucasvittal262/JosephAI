@@ -10,7 +10,7 @@ Esta feramenta tem as seguintes finalidades:
 
 - Estimar o custo de materiais, a arredação e o lucro a partir da dedução de impostos
 
-## Component
+## Design Arquitetural
 
 ### View 
 Componente resposável pela interface gráfica onde usuário interage directamente com aplicação.
@@ -78,4 +78,92 @@ flowchart TD
 
 ## Diagrama Architectural da Aplicação
 
-<pendete>
+# Arquitetura do sistema
+
+```mermaid
+flowchart LR
+    user([Usuário])
+
+    subgraph c1[Docker Compose]
+        view["View<br/>Python + Streamlit"]
+    end
+
+    subgraph c2[Docker Compose]
+        api["AgentsAPI<br/>Python + LangChain"]
+    end
+
+    db[("PostgreSQL<br/>Preços de materiais")]
+    receita["API Receita"]
+    claude["API Claude"]
+
+    user <-->|HTTPS| view
+    view -->|REST/JSON| api
+    api <-->|SQL| db
+    api <-->|consulta CNPJ| receita
+    api <-->|prompts e tool calls| claude
+```
+
+## Componentes
+
+Clique em cada item para ver os detalhes.
+
+<details>
+<summary><b>View</b></summary>
+
+Interface web em Streamlit. Recebe os pedidos do usuário e os envia para a AgentsAPI. Não acessa o banco nem APIs externas.
+</details>
+
+<details>
+<summary><b>AgentsAPI</b></summary>
+
+Orquestra o agente com LangChain e concentra o acesso ao banco, à Receita e ao Claude.
+</details>
+
+<details>
+<summary><b>PostgreSQL</b></summary>
+
+Guarda os preços dos materiais.
+</details>
+
+<details>
+<summary><b>API Receita</b></summary>
+
+Serviço externo consultado pela AgentsAPI.
+</details>
+
+<details>
+<summary><b>API Claude</b></summary>
+
+Modelo de linguagem usado pelo agente.
+</details>
+
+## Fluxo de uma requisição
+
+O diagrama mostra um fluxo típico. A ordem das consultas depende do que o agente decidir.
+
+```mermaid
+sequenceDiagram
+    actor U as Usuário
+    participant V as View
+    participant A as AgentsAPI
+    participant C as API Claude
+    participant D as PostgreSQL
+    participant R as API Receita
+
+    U->>V: Faz um pedido
+    V->>A: API Request
+    A->>C: Pedido e ferramentas disponíveis
+    C-->>A: Solicita ferramentas
+    opt Preço de material
+        A->>D: Consulta preço
+        D-->>A: Preço
+    end
+    opt Dados da Receita
+        A->>R: Consulta CNPJ
+        R-->>A: Dados cadastrais
+    end
+    A->>C: Resultados das ferramentas
+    C-->>A: Resposta final
+    A-->>V: Response
+    V-->>U: Exibe o resultado
+```
