@@ -149,21 +149,40 @@ sequenceDiagram
     participant C as API Claude
     participant D as PostgreSQL
     participant R as API Receita
-
-    U->>V: Faz um pedido
-    V->>A: API Request
-    A->>C: Pedido e ferramentas disponíveis
-    C-->>A: Solicita ferramentas
-    opt Preço de material
-        A->>D: Consulta preço
-        D-->>A: Preço
+ 
+    U->>V: Envia texto ou áudio e a planta
+    V->>A: API Request (geração do modelo 3D)
+    opt Entrada em áudio
+        A->>A: Transcreve o áudio
     end
-    opt Dados da Receita
-        A->>R: Consulta CNPJ
-        R-->>A: Dados cadastrais
-    end
-    A->>C: Resultados das ferramentas
-    C-->>A: Resposta final
-    A-->>V: Response
+ 
+    Note over A,C: 1. Geração do ambiente
+    A->>C: Texto e planta
+    C-->>A: Descrição do ambiente 3D
+ 
+    Note over A,C: 2. Extração
+    A->>C: Extrair medidas e materiais dos inputs
+    C-->>A: Medidas e materiais
+ 
+    Note over A,D: 3. Preços
+    A->>D: Consulta preço dos materiais
+    D-->>A: Preços unitários
+ 
+    Note over A: 4. Custo dos materiais
+    A->>A: Calcula o valor dos materiais
+ 
+    Note over U,A: 5. Preço do serviço
+    A-->>V: Ambiente 3D e custo dos materiais
+    V-->>U: Solicita o preço do marceneiro
+    U->>V: Informa o preço do serviço
+    V->>A: API Request (preço do serviço)
+ 
+    Note over A,R: 6. Impostos
+    A->>R: Consulta alíquotas
+    R-->>A: Alíquotas
+ 
+    Note over A: 7. Fechamento
+    A->>A: Calcula impostos, preço total e margem de lucro
+    A-->>V: Response (orçamento)
     V-->>U: Exibe o resultado
 ```
